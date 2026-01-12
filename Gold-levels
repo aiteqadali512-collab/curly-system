@@ -1,0 +1,66 @@
+//@version=5
+indicator("Gold Dynamic S/R Levels", overlay=true, max_lines_count=8)
+
+// Input Settings
+baseLevel = input.float(4582.88, "Base Reference Level", group="Level Settings")
+levelSpacing = input.float(14.16, "Level Spacing", group="Level Settings")
+lineColor = input.color(color.blue, "Line Color", group="Appearance")
+lineWidth = input.int(1, "Line Width", minval=1, maxval=5, group="Appearance")
+lineStyle = input.string("Solid", "Line Style", options=["Solid", "Dashed", "Dotted"], group="Appearance")
+showLabels = input.bool(true, "Show Price Labels", group="Appearance")
+
+// Convert line style
+getLineStyle() =>
+    switch lineStyle
+        "Solid" => line.style_solid
+        "Dashed" => line.style_dashed
+        "Dotted" => line.style_dotted
+        => line.style_solid
+
+// Calculate which level zone the current price is in
+currentPrice = close
+levelIndex = math.floor((currentPrice - baseLevel) / levelSpacing)
+
+// Generate 4 levels above and 4 levels below current price
+var line[] lines = array.new_line(8)
+var label[] labels = array.new_label(8)
+
+// Delete old lines and labels
+if barstate.islast
+    for i = 0 to 7
+        if array.size(lines) > i
+            line.delete(array.get(lines, i))
+        if array.size(labels) > i
+            label.delete(array.get(labels, i))
+    
+    array.clear(lines)
+    array.clear(labels)
+    
+    // Draw 8 levels: 4 below and 4 above current price
+    // We need levels at positions: -3, -2, -1, 0, +1, +2, +3, +4 relative to current
+    // This ensures we always have the closest levels visible
+    for i = -3 to 4
+        levelPrice = baseLevel + (levelIndex + i) * levelSpacing
+        
+        newLine = line.new(
+             x1=bar_index - 100,
+             y1=levelPrice,
+             x2=bar_index + 20,
+             y2=levelPrice,
+             color=lineColor,
+             width=lineWidth,
+             style=getLineStyle(),
+             extend=extend.both
+         )
+        array.push(lines, newLine)
+        
+        if showLabels
+            newLabel = label.new(
+                 x=bar_index,
+                 y=levelPrice,
+                 text=str.tostring(levelPrice, "#.##"),
+                 style=label.style_none,
+                 textcolor=lineColor,
+                 size=size.small
+             )
+            array.push(labels, newLabel) 
